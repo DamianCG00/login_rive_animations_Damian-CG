@@ -53,7 +53,7 @@ public class ProductController {
     @ApiResponse(responseCode = "200", description = "Product(s) found in the category")
     @ApiResponse(responseCode = "404", description = "Product(s) not found in the category")
     @ApiResponse(responseCode = "500", description = "Internal server error")
-    public ResponseEntity<List<Product>> getByCategory(@Parameter(description = " Category ID ", example = "7", required = true) int categoryId) {
+    public ResponseEntity<List<Product>> getByCategory(@Parameter(description = " Category ID ", example = "7", required = true) @PathVariable("categoryId") int categoryId) {
         return productService.getByCategory(categoryId) // devuelve Optional<List<Product>>
                 .map(ResponseEntity::ok)
                 .orElse(ResponseEntity.notFound().build());

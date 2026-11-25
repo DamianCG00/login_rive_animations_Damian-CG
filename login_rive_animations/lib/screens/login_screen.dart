@@ -3,6 +3,7 @@ import 'package:rive/rive.dart';
 import 'dart:async'; //3.1 Importar el timer
 import 'package:firebase_auth/firebase_auth.dart';
 import 'products_screen.dart';
+import 'signup_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -67,13 +68,12 @@ class _LoginScreenState extends State<LoginScreen> {
     final pass = passCtrl.text; //NO SE RECOMIENDA COLOCAR EL TRIM EN LAS CONTRASEÑAS
 
     //Recalcular errores
-    final emailTypedError = isValidEmail(email) ? null : 'Email Inválido';
-    final passwordTypedError = isValidPassword(pass) ? null : 'Contraseña Inválida';
+    final hasEmptyFields = email.isEmpty || pass.isEmpty;
 
     //4.5 Avisar que hubo u cambio de estado y mostrarlo en la pantalla
     setState(() {
-      emailError = emailTypedError;
-      passError = passwordTypedError;
+      emailError = null;
+      passError = null;
     });
 
     //4.6 Cerrar el teclado y bajamos manos
@@ -84,8 +84,14 @@ class _LoginScreenState extends State<LoginScreen> {
     _numLook?.value = 50.0; //mirada neutral
 
     //4.7 Activar triggers
-    if (emailTypedError != null || passwordTypedError != null) {
+    if (hasEmptyFields) {
       _trigFail?.fire();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Credenciales inválidas. Verifica tu correo y contraseña.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
       return;
     }
 
@@ -116,7 +122,68 @@ class _LoginScreenState extends State<LoginScreen> {
         _isLoading = false;
       });
       _trigFail?.fire();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Credenciales inválidas. Verifica tu correo y contraseña.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
     }
+  }
+
+  Future<void> _showForgotPasswordDialog() async {
+    final resetCtrl = TextEditingController(text: emailCtrl.text.trim());
+    await showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Recuperar contraseña'),
+          content: TextField(
+            controller: resetCtrl,
+            keyboardType: TextInputType.emailAddress,
+            decoration: const InputDecoration(
+              labelText: 'Correo registrado',
+              hintText: 'usuario@tecdesoftware.edu.mx',
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                final targetEmail = resetCtrl.text.trim();
+                if (targetEmail.isEmpty) return;
+                Navigator.pop(dialogContext);
+                try {
+                  await FirebaseAuth.instance.sendPasswordResetEmail(
+                    email: targetEmail,
+                  );
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Correo de recuperación enviado a $targetEmail'),
+                      backgroundColor: Colors.green,
+                    ),
+                  );
+                } catch (e) {
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('No se pudo enviar el correo de recuperación'),
+                      backgroundColor: Colors.redAccent,
+                    ),
+                  );
+                }
+              },
+              child: const Text('Enviar correo'),
+            ),
+          ],
+        );
+      },
+    );
   }
 
   //2.2 Crear los listeners (oyentes/chismosos)
@@ -232,7 +299,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     keyboardType: TextInputType.emailAddress,
                     decoration: InputDecoration(
                       //4.9 Mostrar el texto de error
-                      errorText: emailError,
 
                       hintText: "Email",
                       prefixIcon: const Icon(Icons.email),
@@ -267,7 +333,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     obscureText: _isObscure,
                     decoration: InputDecoration(
                       //4.9 Mostrar el texto de error
-                      errorText: passError,
                       
                       hintText: "Password",
                       prefixIcon: const Icon(Icons.lock),
@@ -291,10 +356,13 @@ class _LoginScreenState extends State<LoginScreen> {
                   SizedBox(height: 10),
                   SizedBox(
                     width: size.width,
-                    child: const Text(
-                      "Forgot Password?",
-                      textAlign: TextAlign.right,
-                      style: TextStyle(decoration: TextDecoration.underline),
+                    child: GestureDetector(
+                      onTap: _showForgotPasswordDialog,
+                      child: const Text(
+                        "Forgot Password?",
+                        textAlign: TextAlign.right,
+                        style: TextStyle(decoration: TextDecoration.underline),
+                      ),
                     ),
                   ),
 
@@ -323,13 +391,21 @@ class _LoginScreenState extends State<LoginScreen> {
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                         const Text("Don't have a account?"),
-                        TextButton(onPressed: () {}, 
-                        child: const Text (
-                          "Register",
-                        style: TextStyle(
-                          color: Colors.black,
-                          decoration: TextDecoration.underline,
-                          fontWeight: FontWeight.bold
+                        TextButton(
+                          onPressed: () {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const SignUpScreen(),
+                              ),
+                            );
+                          },
+                          child: const Text(
+                            "Register",
+                            style: TextStyle(
+                              color: Colors.black,
+                              decoration: TextDecoration.underline,
+                              fontWeight: FontWeight.bold,
                             ),
                           ),
                         ),
