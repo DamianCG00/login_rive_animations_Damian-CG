@@ -86,6 +86,18 @@ public class ProductController {
         return ResponseEntity.ok(productService.save(product));
     }
 
+    @PutMapping("/{id}")
+    @Operation(summary = "Update an existing product", description = "Update a product by its ID and return it")
+    @ApiResponse(responseCode = "200", description = "Product updated successfully")
+    @ApiResponse(responseCode = "404", description = "Product not found")
+    public ResponseEntity<Product> update(@PathVariable("id") int productId, @RequestBody Product product) {
+        if (productService.getProduct(productId).isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        product.setProductId(productId);
+        return ResponseEntity.ok(productService.save(product));
+    }
+
     @DeleteMapping("/{id}")
     @Operation(summary =  "Get product by ID", description = "Return a product by its ID if it exits")
     @ApiResponse(responseCode = "200", description = "Product deleted successfully")
