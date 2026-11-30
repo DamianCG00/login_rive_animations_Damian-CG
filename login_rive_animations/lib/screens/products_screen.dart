@@ -28,6 +28,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
     {'label': 'Bebidas', 'path': '/products/category/3'},
   ];
 
+  final List<Map<String, dynamic>> _categories = const [
+    {'id': 1, 'name': 'Frutas y verduras'},
+    {'id': 2, 'name': 'Lácteos'},
+    {'id': 3, 'name': 'Bebidas'},
+  ];
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +56,266 @@ class _ProductsScreenState extends State<ProductsScreen> {
     setState(() {
       _productsFuture = fetchProducts();
     });
+  }
+
+  Future<void> _saveProduct({
+    int? productId,
+    required String name,
+    required int categoryId,
+    required double price,
+    required int stock,
+    required String imageUrl,
+  }) async {
+    final isEdit = productId != null;
+    final uri = isEdit
+        ? Uri.parse('$baseUrl/products/$productId')
+        : Uri.parse('$baseUrl/products');
+
+    final payload = jsonEncode({
+      if (isEdit) 'productId': productId,
+      'name': name,
+      'categoryId': categoryId,
+      'price': price,
+      'stock': stock,
+      'active': true,
+      'imageUrl': imageUrl.isEmpty ? null : imageUrl,
+    });
+
+    final headers = {'Content-Type': 'application/json'};
+
+    final response = isEdit
+        ? await http.put(uri, headers: headers, body: payload)
+        : await http.post(uri, headers: headers, body: payload);
+
+    if (response.statusCode == 200 || response.statusCode == 201) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            isEdit
+                ? 'Producto actualizado correctamente'
+                : 'Producto creado correctamente',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+      _reloadProducts();
+    } else {
+      throw Exception('Código ${response.statusCode}');
+    }
+  }
+
+  Future<void> _deleteProduct(int productId, String name) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Eliminar producto'),
+          content: Text('¿Deseas eliminar "$name" del catálogo?'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.redAccent,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Eliminar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) return;
+
+    try {
+      final response = await http.delete(
+        Uri.parse('$baseUrl/products/$productId'),
+      );
+      if (response.statusCode == 200) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Producto eliminado del catálogo'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        _reloadProducts();
+      } else {
+        throw Exception('Código ${response.statusCode}');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo eliminar el producto'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
+  Future<void> _showProductFormDialog({Map<String, dynamic>? product}) async {
+    final isEdit = product != null;
+    final nameCtrl = TextEditingController(
+      text: product?['name']?.toString() ?? '',
+    );
+    final priceCtrl = TextEditingController(
+      text: product?['price']?.toString() ?? '',
+    );
+    final stockCtrl = TextEditingController(
+      text: product?['stock']?.toString() ?? '',
+    );
+    final imageUrlCtrl = TextEditingController(
+      text: product?['imageUrl']?.toString() ?? '',
+    );
+
+    int selectedCategoryId = 1;
+    if (product != null && product['categoryId'] != null) {
+      final parsedCat = int.tryParse(product['categoryId'].toString());
+      if (parsedCat != null &&
+          _categories.any((c) => c['id'] == parsedCat)) {
+        selectedCategoryId = parsedCat;
+      }
+    }
+
+    await showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              title: Text(isEdit ? 'Editar producto' : 'Nuevo producto'),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      controller: nameCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Nombre del producto',
+                        prefixIcon: Icon(Icons.shopping_bag_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    DropdownButtonFormField<int>(
+                      initialValue: selectedCategoryId,
+                      decoration: const InputDecoration(
+                        labelText: 'Categoría',
+                        prefixIcon: Icon(Icons.category_outlined),
+                      ),
+                      items: _categories.map((cat) {
+                        return DropdownMenuItem<int>(
+                          value: cat['id'] as int,
+                          child: Text(cat['name'].toString()),
+                        );
+                      }).toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setDialogState(() {
+                            selectedCategoryId = val;
+                          });
+                        }
+                      },
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: priceCtrl,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: const InputDecoration(
+                        labelText: 'Precio',
+                        prefixIcon: Icon(Icons.attach_money),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: stockCtrl,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        labelText: 'Cantidad en stock',
+                        prefixIcon: Icon(Icons.inventory_2_outlined),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: imageUrlCtrl,
+                      keyboardType: TextInputType.url,
+                      decoration: const InputDecoration(
+                        labelText: 'URL de imagen (Supabase Storage)',
+                        hintText: 'https://.../storage/v1/object/public/productos/...',
+                        prefixIcon: Icon(Icons.image_outlined),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext),
+                  child: const Text('Cancelar'),
+                ),
+                ElevatedButton(
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.purple,
+                    foregroundColor: Colors.white,
+                  ),
+                  onPressed: () async {
+                    final name = nameCtrl.text.trim();
+                    final price = double.tryParse(priceCtrl.text.trim());
+                    final stock = int.tryParse(stockCtrl.text.trim());
+                    final imageUrl = imageUrlCtrl.text.trim();
+
+                    if (name.isEmpty || price == null || stock == null) {
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Completa nombre, precio válido y stock entero',
+                          ),
+                          backgroundColor: Colors.redAccent,
+                        ),
+                      );
+                      return;
+                    }
+
+                    Navigator.pop(dialogContext);
+
+                    try {
+                      final rawId = product?['productId'];
+                      final parsedId = rawId is int
+                          ? rawId
+                          : int.tryParse(rawId?.toString() ?? '');
+                      await _saveProduct(
+                        productId: isEdit ? parsedId : null,
+                        name: name,
+                        categoryId: selectedCategoryId,
+                        price: price,
+                        stock: stock,
+                        imageUrl: imageUrl,
+                      );
+                    } catch (e) {
+                      if (!mounted) return;
+                      ScaffoldMessenger.of(this.context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Error al guardar el producto en la API'),
+                          backgroundColor: Colors.redAccent,
+                        ),
+                      );
+                    }
+                  },
+                  child: Text(isEdit ? 'Actualizar' : 'Crear'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
   }
 
   Future<void> _signOut() async {
@@ -118,6 +384,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Widget _buildProductCard(Map<String, dynamic> product) {
+    final rawId = product['productId'];
+    final productId = rawId is int
+        ? rawId
+        : int.tryParse(rawId?.toString() ?? '0') ?? 0;
     final name = product['name']?.toString() ?? 'Producto';
     final categoryName = product['category'] != null
         ? product['category']['category'].toString()
@@ -146,30 +416,32 @@ class _ProductsScreenState extends State<ProductsScreen> {
             children: [
               Image.network(
                 imageUrl,
-                height: 105,
+                height: 98,
                 width: double.infinity,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stack) => Container(
-                  height: 105,
+                  height: 98,
                   width: double.infinity,
                   color: Colors.deepPurple.withValues(alpha: 0.08),
                   child: const Icon(
                     Icons.image_not_supported,
-                    size: 40,
+                    size: 38,
                     color: Colors.deepPurple,
                   ),
                 ),
               ),
               Positioned(
-                top: 8,
-                right: 8,
+                top: 6,
+                right: 6,
                 child: Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
+                    horizontal: 7,
+                    vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: isLowStock ? Colors.orange.shade700 : Colors.green.shade700,
+                    color: isLowStock
+                        ? Colors.orange.shade700
+                        : Colors.green.shade700,
                     borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
@@ -186,7 +458,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
           ),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -213,20 +485,53 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ),
                   Text(
                     name,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 14,
+                      fontSize: 13,
                     ),
                   ),
-                  Text(
-                    '\$${price.toStringAsFixed(2)}',
-                    style: TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 15,
-                      color: Colors.deepPurple.shade700,
-                    ),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '\$${price.toStringAsFixed(2)}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                            color: Colors.deepPurple.shade700,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => _showProductFormDialog(product: product),
+                        borderRadius: BorderRadius.circular(16),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.edit_outlined,
+                            size: 18,
+                            color: Colors.deepPurple,
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: () => _deleteProduct(productId, name),
+                        borderRadius: BorderRadius.circular(16),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.delete_outline,
+                            size: 18,
+                            color: Colors.redAccent,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -254,6 +559,13 @@ class _ProductsScreenState extends State<ProductsScreen> {
             onPressed: _signOut,
           ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _showProductFormDialog(),
+        backgroundColor: Colors.purple,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Nuevo'),
       ),
       body: Column(
         children: [
@@ -362,12 +674,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 }
 
                 return GridView.builder(
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 80),
                   gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     crossAxisSpacing: 12,
                     mainAxisSpacing: 12,
-                    childAspectRatio: 0.76,
+                    childAspectRatio: 0.74,
                   ),
                   itemCount: filteredProducts.length,
                   itemBuilder: (context, index) {

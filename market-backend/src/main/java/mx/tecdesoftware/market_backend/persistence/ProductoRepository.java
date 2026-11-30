@@ -49,7 +49,9 @@ public class ProductoRepository implements ProductRepository {
         Producto producto = productMapper.toProducto(product);
 
         // 2. FORZAMOS EL ID A NULL para que sea un INSERT
-        producto.setIdProducto(null);
+        if (product.getProductId() <= 0) {
+            producto.setIdProducto(null);
+        }
 
         // 3. ASEGURAMOS LA LLAVE FORÁNEA:
         // En lugar de borrar la categoría, le decimos explícitamente a la entidad
