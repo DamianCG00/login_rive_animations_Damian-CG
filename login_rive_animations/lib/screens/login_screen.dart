@@ -4,6 +4,7 @@ import 'dart:async'; //3.1 Importar el timer
 import 'package:firebase_auth/firebase_auth.dart';
 import 'products_screen.dart';
 import 'signup_screen.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -131,6 +132,59 @@ class _LoginScreenState extends State<LoginScreen> {
       );
     }
   }
+  Future<void> _onGoogleLogin() async {
+    FocusScope.of(context).unfocus();
+    _typingDebounce?.cancel();
+    _isChecking?.change(false);
+    _isHandsUp?.change(false);
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      final googleUser = await GoogleSignIn().signIn();
+      if (googleUser == null) {
+        setState(() {
+          _isLoading = false;
+        });
+        return;
+      }
+
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      await FirebaseAuth.instance.signInWithCredential(credential);
+
+      setState(() {
+        _isLoading = false;
+      });
+      _trigSuccess?.fire();
+      await Future.delayed(const Duration(seconds: 2));
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ProductsScreen()),
+      );
+    } catch (e) {
+      setState(() {
+        _isLoading = false;
+      });
+      _trigFail?.fire();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No se pudo iniciar sesión con Google.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+  
 
   Future<void> _showForgotPasswordDialog() async {
     final resetCtrl = TextEditingController(text: emailCtrl.text.trim());
@@ -381,6 +435,22 @@ class _LoginScreenState extends State<LoginScreen> {
                             'Login',
                             style: TextStyle(color: Colors.white),
                           ),
+                  ),
+                  
+                                    const SizedBox(height: 12),
+                  SizedBox(
+                    width: size.width,
+                    height: 50,
+                    child: OutlinedButton.icon(
+                      onPressed: _isLoading ? null : _onGoogleLogin,
+                      icon: const Icon(Icons.g_mobiledata, size: 28),
+                      label: const Text('Continuar con Google'),
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
                   ),
 
                     const SizedBox(height: 20),

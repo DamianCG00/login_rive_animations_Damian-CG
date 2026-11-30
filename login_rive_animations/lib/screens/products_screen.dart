@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 import 'login_screen.dart';
+import 'settings_screen.dart';
 
 class ProductsScreen extends StatefulWidget {
   const ProductsScreen({super.key});
@@ -545,21 +546,31 @@ class _ProductsScreenState extends State<ProductsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Catálogo Spring Boot'),
-        actions: [
-          IconButton(
-            tooltip: 'Recargar',
-            icon: const Icon(Icons.refresh),
-            onPressed: _reloadProducts,
-          ),
-          IconButton(
-            tooltip: 'Cerrar sesión',
-            icon: const Icon(Icons.logout),
-            onPressed: _signOut,
-          ),
-        ],
-      ),
+          appBar: AppBar(
+      title: const Text('Catálogo Spring Boot'),
+      actions: [
+        IconButton(
+          tooltip: 'Recargar',
+          icon: const Icon(Icons.refresh),
+          onPressed: _reloadProducts,
+        ),
+        IconButton(
+          tooltip: 'Configuración y Gafete',
+          icon: const Icon(Icons.badge_outlined),
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SettingsScreen()),
+            );
+          },
+        ),
+        IconButton(
+          tooltip: 'Cerrar sesión',
+          icon: const Icon(Icons.logout),
+          onPressed: _signOut,
+        ),
+      ],
+    ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showProductFormDialog(),
         backgroundColor: Colors.purple,
