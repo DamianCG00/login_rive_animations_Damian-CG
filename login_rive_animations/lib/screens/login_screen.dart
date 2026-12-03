@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:rive/rive.dart';
 import 'dart:async'; //3.1 Importar el timer
 import 'package:firebase_auth/firebase_auth.dart';
 import 'products_screen.dart';
 import 'signup_screen.dart';
+import '../services/x_auth_service.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -179,6 +181,72 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('No se pudo iniciar sesión con Google.'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    }
+  }
+
+  Future<void> _onTwitterLogin() async {
+    FocusScope.of(context).unfocus();
+    _typingDebounce?.cancel();
+    _isChecking?.change(false);
+    _isHandsUp?.change(false);
+
+    setState(() {
+      _isLoading = true;
+    });
+
+    try {
+      if (kIsWeb) {
+        final twitterProvider = TwitterAuthProvider();
+        await FirebaseAuth.instance.signInWithPopup(twitterProvider);
+      } else {
+        final xUser = await XAuthService.signInWithX();
+        if (xUser == null) {
+          if (!mounted) return;
+          setState(() {
+            _isLoading = false;
+          });
+          return;
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      _trigSuccess?.fire();
+      await Future.delayed(const Duration(seconds: 2));
+
+      if (!mounted) return;
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const ProductsScreen()),
+      );
+    } on FirebaseAuthException catch (e) {
+      debugPrint('Twitter login FirebaseAuthException: ${e.code} - ${e.message}');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      _trigFail?.fire();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error Twitter (${e.code}): ${e.message ?? ""}'),
+          backgroundColor: Colors.redAccent,
+        ),
+      );
+    } catch (e) {
+      debugPrint('Twitter login error: $e');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+      });
+      _trigFail?.fire();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No se pudo iniciar sesión con Twitter (X): $e'),
           backgroundColor: Colors.redAccent,
         ),
       );
@@ -446,6 +514,25 @@ class _LoginScreenState extends State<LoginScreen> {
                       icon: const Icon(Icons.g_mobiledata, size: 28),
                       label: const Text('Continuar con Google'),
                       style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: size.width,
+                    height: 50,
+                    child: OutlinedButton.icon(
+                      onPressed: _isLoading ? null : _onTwitterLogin,
+                      icon: const Icon(Icons.alternate_email, size: 20, color: Colors.black),
+                      label: const Text(
+                        'Continuar con Twitter (X)',
+                        style: TextStyle(color: Colors.black),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Colors.black87),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),

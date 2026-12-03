@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../services/x_auth_service.dart';
 import 'login_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -14,6 +15,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   bool _compactGrid = false;
 
   Future<void> _signOut() async {
+    XAuthService.signOut();
     await FirebaseAuth.instance.signOut();
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
@@ -25,17 +27,30 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final xUser = XAuthService.currentUser;
     final user = FirebaseAuth.instance.currentUser;
-    final email = user?.email ?? 'usuario@tecdesoftware.edu.mx';
-    final displayName = (user?.displayName != null && user!.displayName!.isNotEmpty)
-        ? user.displayName!
-        : email.split('@').first.toUpperCase();
-    final photoUrl = user?.photoURL;
-    final uid = user?.uid ?? 'N/A';
-    final providerId = (user != null && user.providerData.isNotEmpty)
-        ? user.providerData.first.providerId
-        : 'password';
+    final email = xUser != null
+        ? xUser.username
+        : (user?.email ?? 'usuario@tecdesoftware.edu.mx');
+    final displayName = xUser != null
+        ? xUser.name
+        : ((user?.displayName != null && user!.displayName!.isNotEmpty)
+            ? user.displayName!
+            : email.split('@').first.toUpperCase());
+    final photoUrl = xUser != null ? xUser.photoUrl : user?.photoURL;
+    final uid = xUser != null ? xUser.id : (user?.uid ?? 'N/A');
+    final providerId = xUser != null
+        ? 'twitter.com'
+        : ((user != null && user.providerData.isNotEmpty)
+            ? user.providerData.first.providerId
+            : 'password');
     final isGoogle = providerId.contains('google');
+    final isTwitter = providerId.contains('twitter');
+    final providerLabel = isGoogle
+        ? 'Google Sign-In'
+        : isTwitter
+            ? 'Twitter / X'
+            : 'Firebase Email';
 
     return Scaffold(
       appBar: AppBar(
@@ -90,7 +105,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ),
                         ),
                         Icon(
-                          isGoogle ? Icons.verified_user : Icons.badge_outlined,
+                          (isGoogle || isTwitter)
+                              ? Icons.verified_user
+                              : Icons.badge_outlined,
                           color: Colors.white,
                         ),
                       ],
@@ -136,7 +153,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Proveedor: ${isGoogle ? "Google Sign-In" : "Firebase Email"}',
+                          'Proveedor: $providerLabel',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 12,

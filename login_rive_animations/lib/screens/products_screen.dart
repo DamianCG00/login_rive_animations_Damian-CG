@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
+import '../services/x_auth_service.dart';
 import 'login_screen.dart';
 import 'settings_screen.dart';
 
@@ -320,6 +321,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
   }
 
   Future<void> _signOut() async {
+    XAuthService.signOut();
     await FirebaseAuth.instance.signOut();
     if (!mounted) return;
     Navigator.pushReplacement(
